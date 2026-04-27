@@ -17,7 +17,7 @@ The following dependencies are required to run the C# code snippets solutions:
 
 The following dependencies are required to run the C++ code snippets solutions:
 1. [Zebra CoreScanner Driver for Windows](https://www.zebra.com/us/en/support-downloads/software/developer-tools/scanner-sdk-for-windows.html)
-2. [Microsoft Visual Studio](https://visualstudio.microsoft.com/vs/) 2017 (Windows SDK version 10.0.17763.0 and Platform Toolset v141)
+2. [Microsoft Visual Studio](https://visualstudio.microsoft.com/vs/) 2019 (Windows SDK version 10.0 and Platform Toolset v142)
 
 ## Documentation
 For more information about the SDK and APIs, go to [https://techdocs.zebra.com/dcs/scanners/sdk-windows/about/](https://techdocs.zebra.com/dcs/scanners/sdk-windows/about/) or visit the [forums](https://developer.zebra.com/community/technologies/advanced-data-capture).
