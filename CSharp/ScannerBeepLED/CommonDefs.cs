@@ -1,9 +1,9 @@
 /*
   File: CommonDefs.cs
   Description : CoreScanner common definitions
-  Version: 1.0.0.1
-  Date: 2020-05-22
-  Copyright:  ©2020 Zebra Technologies Corporation and/or its affiliates. All rights reserved.
+  Version: 1.0.0.2
+  Date: 2026-04-30
+  Copyright:  ©2026 Zebra Technologies Corporation and/or its affiliates. All rights reserved.
 */
 
 namespace CoreScannerLib

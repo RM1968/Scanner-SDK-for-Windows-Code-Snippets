@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("Zebra Technologies")]
 [assembly: AssemblyProduct("CodeSnippets")]
-[assembly: AssemblyCopyright("©2020 Zebra Technologies Corporation and/or its affiliates. All rights reserved")]
+[assembly: AssemblyCopyright("©2026 Zebra Technologies Corporation and/or its affiliates. All rights reserved")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 

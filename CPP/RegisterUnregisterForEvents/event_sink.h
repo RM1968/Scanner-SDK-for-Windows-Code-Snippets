@@ -1,8 +1,8 @@
 /*******************************************************************************************
 * @file event_sink.h
-* @version 1.0.0.1
-* @date 2020-05-21
-* @copyright ©2020 Zebra Technologies Corporation and/or its affiliates. All rights reserved.
+* @version 1.0.0.2
+* @date 2026-04-30
+* @copyright ©2026 Zebra Technologies Corporation and/or its affiliates. All rights reserved.
 ********************************************************************************************/
 #pragma once
 #include "afxctl.h"

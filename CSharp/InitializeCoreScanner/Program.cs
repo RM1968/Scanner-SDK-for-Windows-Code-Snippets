@@ -1,9 +1,9 @@
 ﻿/*
   File: Program.cs
   Description: Code Snippet to Initialize/Open/Close CoreScanner 
-  Version: 1.0.0.1
-  Date: 2020-05-21
-  Copyright:  ©2020 Zebra Technologies Corporation and/or its affiliates. All rights reserved.
+  Version: 1.0.0.2
+  Date: 2026-04-30
+  Copyright:  ©2026 Zebra Technologies Corporation and/or its affiliates. All rights reserved.
 */ 
 
 using System;
