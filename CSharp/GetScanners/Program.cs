@@ -7,65 +7,66 @@
 */
 
 using System;
-using CoreScanner; // CoreScanner namespace
+using CoreScanner;
 using CoreScannerLib;
 
 namespace CoreScannerSnippet
 {
     /// <summary>
-    /// Main demo program to get connected scanners
+    /// Main demo program to get connected scanners.
     /// </summary>
-    class Program
+    internal class Program
     {
         /// <summary>
-        /// Get connected scanners using CoreScanner 
+        /// Get connected scanners using CoreScanner.
         /// </summary>
-        /// <param name="args"></param>
-        static void Main(string[] args)
+        /// <param name="args">Command line arguments.</param>
+        private static void Main(string[] args)
         {
-            // Initialize CoreScanner COM object
-            CoreScanner.CCoreScanner coreScannerObject = new CCoreScanner();
+            CCoreScanner coreScannerObject = new CCoreScanner();
 
             int appHandle = 0;
             const short NumberOfScannerTypes = 1;
-            short[] scannerTypes = new short[NumberOfScannerTypes];
-            scannerTypes[0] = (short)ScannerType.All; //  All scanner types
-            int status = -1;
+            short[] scannerTypes = { (short)ScannerType.All }; //  All scanner types
+            int status;
 
             try
             {
                 // Open CoreScanner COM Object
-                coreScannerObject.Open(appHandle,            // Application handle     
-                                       scannerTypes,         // Array of scanner types    
-                                       NumberOfScannerTypes, // Length of scanner types array 
-                                       out status);          // Command execution success/failure return status 
+                coreScannerObject.Open(appHandle,            // Application handle
+                                       scannerTypes,         // Array of scanner types
+                                       NumberOfScannerTypes, // Length of scanner types array
+                                       out status);          // Command execution success/failure return status
 
                 if (status == (int)Status.Success)
                 {
                     Console.WriteLine("CoreScanner Open() - Success");
-                    short numOfScanners = 0;
-                    string outXml = "";
+
+                    short numOfScanners;
+                    string outXml;
                     int[] scannerIdList = new int[Constant.MaxNumDevices];
 
+
                     // Get connected scanners
-                    coreScannerObject.GetScanners(out numOfScanners, // Returns number of scanners discovered 
-                                                  scannerIdList,     // Returns array of connected scanner ids 
-                                                  out outXml,        // Output xml containing discovered scanners information 
-                                                  out status);       // Command execution success/failure return status   
+                    coreScannerObject.GetScanners(out numOfScanners, // Returns number of scanners discovered
+                                                  scannerIdList,     // Returns array of connected scanner ids
+                                                  out outXml,        // Output xml containing discovered scanners information
+                                                  out status);       // Command execution success/failure return status
 
                     if (status == (int)Status.Success)
                     {
-                        Console.WriteLine("CoreScanner GetScanners()- Success");
+                        Console.WriteLine("CoreScanner GetScanners() - Success");
                         Console.WriteLine(" Total Scanners : " + numOfScanners);
-                        string scannerIds = "";
+
                         Array.Resize(ref scannerIdList, numOfScanners);
-                        scannerIds = String.Join(", ", scannerIdList);
-                        Console.WriteLine(" Scanner IDs :" + scannerIds);
+                        string scannerIds = string.Join(", ", scannerIdList);
+
+                        Console.WriteLine(" Scanner IDs : " + scannerIds);
                         Console.WriteLine(" Out xml : " + Environment.NewLine + outXml);
                     }
                     else
                     {
-                        Console.WriteLine("CoreScanner GetScanner() - Failed. Error Code : " + status);
+                        Console.WriteLine("CoreScanner GetScanners() - Failed. Error Code : " + status);
                     }
                 }
                 else
@@ -75,7 +76,7 @@ namespace CoreScannerSnippet
 
                 // Close CoreScanner COM Object
                 coreScannerObject.Close(appHandle,   // Application handle
-                                        out status); // Command execution success/failure return status 
+                                        out status); // Command execution success/failure return status
 
                 if (status == (int)Status.Success)
                 {
@@ -88,7 +89,7 @@ namespace CoreScannerSnippet
             }
             catch (Exception exception)
             {
-                Console.WriteLine("Exception : " + exception.ToString());
+                Console.WriteLine("Exception : " + exception);
             }
 
             Console.WriteLine("Press any key to exit.");
@@ -96,4 +97,3 @@ namespace CoreScannerSnippet
         }
     }
 }
-

@@ -14,118 +14,72 @@ using CoreScannerLib;
 namespace CoreScannerSnippet
 {
     /// <summary>
-    /// Enable/Disable scanner using CoreScanner demo program 
+    /// Enable/Disable scanner using CoreScanner demo program.
     /// </summary>
-    class Program
+    internal class Program
     {
         /// <summary>
-        /// Enable/Disable scanner using CoreScanner 
+        /// Enable/Disable scanner using CoreScanner.
         /// </summary>
-        /// <param name="args"></param>
-        static void Main(string[] args)
+        /// <param name="args">Command line arguments.</param>
+        private static void Main(string[] args)
         {
             // Initialize CoreScanner COM object
-            CoreScanner.CCoreScanner coreScannerObject = new CCoreScanner();
+            CCoreScanner coreScannerObject = new CCoreScanner();
 
             int appHandle = 0;
             const short NumberOfScannerTypes = 1;
-            short[] scannerTypes = new short[NumberOfScannerTypes];
-            scannerTypes[0] = (short)ScannerType.All; //  All scanner types
-            int status = -1;
+            short[] scannerTypes = { (short)ScannerType.All }; // All scanner types
+            int status;
 
             try
             {
                 // Open CoreScanner COM Object
-                coreScannerObject.Open(appHandle, // Application handle     
-                    scannerTypes,                 // Array of scanner types    
-                    NumberOfScannerTypes,         // Length of scanner types array 
-                    out status);                  // Command execution success/failure return status 
+                coreScannerObject.Open(appHandle, // Application handle
+                    scannerTypes,                 // Array of scanner types
+                    NumberOfScannerTypes,         // Length of scanner types array
+                    out status);                  // Command execution success/failure return status
 
                 if (status == (int)Status.Success)
                 {
                     Console.WriteLine("CoreScanner Open() - Success");
 
-                    short numOfScanners = 0;
-                    string outXml = "";
+                    short numOfScanners;
+                    string outXml;
                     int[] scannerIdList = new int[Constant.MaxNumDevices];
+
                     // Get connected scanners
-                    coreScannerObject.GetScanners(out numOfScanners, // Returns number of scanners discovered 
-                        scannerIdList,                               // Returns array of connected scanner ids 
-                        out outXml,                                  // Output xml containing discovered scanners information 
-                        out status);                                 // Command execution success/failure return status   
+                    coreScannerObject.GetScanners(out numOfScanners, // Returns number of scanners discovered
+                        scannerIdList,                               // Returns array of connected scanner ids
+                        out outXml,                                  // Output xml containing discovered scanners information
+                        out status);                                 // Command execution success/failure return status
 
                     if (status == (int)Status.Success)
                     {
                         Console.WriteLine("CoreScanner GetScanners()- Success");
                         Console.WriteLine(" Total Scanners : " + numOfScanners);
-                        string scannerIds = "";
+
+                        // Resize array to actual number of scanners
                         Array.Resize(ref scannerIdList, numOfScanners);
-                        scannerIds = String.Join(", ", scannerIdList);
+                        string scannerIds = string.Join(", ", scannerIdList);
+
                         Console.WriteLine(" Scanner IDs :" + scannerIds);
                         Console.WriteLine(" Out xml : " + Environment.NewLine + outXml);
 
-                        Console.WriteLine("Disabling all scanners");
-                        foreach (int scannerId in scannerIdList)
+                        if (numOfScanners > 0)
                         {
-                            status = -1;
-                            int opCode = (int)Opcode.DeviceScanDisable;
-                            string inXml = "<inArgs>" +
-                                           "<scannerID>" + scannerId.ToString() + "</scannerID>" +
-                                           "</inArgs>";
+                            // Disable all scanners and wait for user input
+                            DisableScanners(coreScannerObject, scannerIdList);
+                            WaitForKeyPress("All scanners disabled, press any key to continue.");
 
-                            // Disable Scanner
-                            coreScannerObject.ExecCommand(opCode, // Opcode: Scanner Disable
-                                ref inXml,                        // Input XML
-                                out outXml,                       // Output XML 
-                                out status);                      // Command execution success/failure return status  
-
-                            if (status == (int)Status.Success)
-                            {
-                                Console.WriteLine("CoreScanner ScannerDisable() scanner ID:[" + scannerId.ToString() + "] - Success");
-                            }
-                            else
-                            {
-                                Console.WriteLine("CoreScanner ScannerDisable() scanner ID:[" + scannerId.ToString() + "] - Failed. Error Code : " + status);
-                            }
+                            // Enable all scanners and wait for user input
+                            EnableScanners(coreScannerObject, scannerIdList);
+                            WaitForKeyPress("All scanners enabled, press any key to continue.");
                         }
-                        Console.WriteLine("All scanners disabled, press any key to continue.");
-                        while (!Console.KeyAvailable)
+                        else
                         {
-                            Thread.Sleep(10);
+                            Console.WriteLine("No scanners found.");
                         }
-                        Console.ReadKey();
-
-
-                        Console.WriteLine("Enabling all scanners");
-                        foreach (int scannerId in scannerIdList)
-                        {
-                            status = -1;
-                            int opCode = (int)Opcode.DeviceScanEnable;
-                            string inXml = "<inArgs>" +
-                                           "<scannerID>" + scannerId.ToString() + "</scannerID>" +
-                                           "</inArgs>";
-
-                            // Enable Scanner
-                            coreScannerObject.ExecCommand(opCode, // Opcode: Scanner Enable
-                                ref inXml,                        // Input XML
-                                out outXml,                       // Output XML 
-                                out status);                      // Command execution success/failure return status  
-
-                            if (status == (int)Status.Success)
-                            {
-                                Console.WriteLine("CoreScanner ScannerEnable() scanner ID:[" + scannerId.ToString() + "] - Success");
-                            }
-                            else
-                            {
-                                Console.WriteLine("CoreScanner ScannerEnable() scanner ID:[" + scannerId.ToString() + "] - Failed. Error Code : " + status);
-                            }
-                        }
-                        Console.WriteLine("All scanners enabled, press any key to continue.");
-                        while (!Console.KeyAvailable)
-                        {
-                            Thread.Sleep(10);
-                        }
-                        Console.ReadKey();
                     }
                     else
                     {
@@ -138,8 +92,7 @@ namespace CoreScannerSnippet
                 }
 
                 // Close CoreScanner COM Object
-                coreScannerObject.Close(appHandle, // Application handle
-                    out status);                   // Command execution success/failure return status
+                coreScannerObject.Close(appHandle, out status);
 
                 if (status == (int)Status.Success)
                 {
@@ -152,11 +105,82 @@ namespace CoreScannerSnippet
             }
             catch (Exception exception)
             {
-                Console.WriteLine("Exception : " + exception.ToString());
+                Console.WriteLine("Exception : " + exception);
             }
+
             Console.WriteLine("Press any key to exit.");
+            Console.ReadKey();
+        }
+
+        /// <summary>
+        /// Disables all scanners in the provided list.
+        /// </summary>
+        /// <param name="coreScannerObject">The CoreScanner COM object.</param>
+        /// <param name="scannerIdList">Array of scanner IDs to disable.</param>
+        private static void DisableScanners(CCoreScanner coreScannerObject, int[] scannerIdList)
+        {
+            Console.WriteLine("Disabling all scanners");
+            ExecuteScannerCommand(coreScannerObject, scannerIdList, Opcode.DeviceScanDisable, "ScannerDisable");
+        }
+
+        /// <summary>
+        /// Enables all scanners in the provided list.
+        /// </summary>
+        /// <param name="coreScannerObject">The CoreScanner COM object.</param>
+        /// <param name="scannerIdList">Array of scanner IDs to enable.</param>
+        private static void EnableScanners(CCoreScanner coreScannerObject, int[] scannerIdList)
+        {
+            Console.WriteLine("Enabling all scanners");
+            ExecuteScannerCommand(coreScannerObject, scannerIdList, Opcode.DeviceScanEnable, "ScannerEnable");
+        }
+
+        /// <summary>
+        /// Executes a scanner command for all scanners in the list.
+        /// </summary>
+        /// <param name="coreScannerObject">The CoreScanner COM object.</param>
+        /// <param name="scannerIdList">Array of scanner IDs.</param>
+        /// <param name="opcode">The operation code to execute.</param>
+        /// <param name="operationName">Name of the operation for logging.</param>
+        private static void ExecuteScannerCommand(CCoreScanner coreScannerObject, int[] scannerIdList, Opcode opcode, string operationName)
+        {
+            foreach (int scannerId in scannerIdList)
+            {
+                int opCode = (int)opcode;
+
+                // Build input XML with scanner ID
+                string inXml = string.Format("<inArgs><scannerID>{0}</scannerID></inArgs>", scannerId);
+                string outXml;
+                int status;
+
+                // Execute command on scanner
+                coreScannerObject.ExecCommand(opCode, // Opcode: Scanner Enable
+                    ref inXml,                        // Input XML
+                    out outXml,                       // Output XML
+                    out status);                      // Command execution success/failure return status
+
+                if (status == (int)Status.Success)
+                {
+                    Console.WriteLine("CoreScanner {0}() scanner ID:[{1}] - Success", operationName, scannerId);
+                }
+                else
+                {
+                    Console.WriteLine("CoreScanner {0}() scanner ID:[{1}] - Failed. Error Code : {2}", operationName, scannerId, status);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Displays a message and waits for a key press.
+        /// </summary>
+        /// <param name="message">The message to display.</param>
+        private static void WaitForKeyPress(string message)
+        {
+            Console.WriteLine(message);
+            while (!Console.KeyAvailable)
+            {
+                Thread.Sleep(10);
+            }
             Console.ReadKey();
         }
     }
 }
-

@@ -15,135 +15,138 @@
 #include "_core_scanner.h"
 #include "common_defs.h"
 
-using namespace std;
+namespace {
+    constexpr SHORT kNumberOfScannerTypes = 1;
+    constexpr int kExitSuccess = 0;
+    constexpr int kExitFailure = -1;
+}
 
 int main()
 {
-    ICoreScanner *scanner_interface;  // Main CoreScanner COM Interface
-    HRESULT hr = S_FALSE;
-
-    SHORT num_scanners = 0;
-    BSTR out_xml = 0;
+    ICoreScanner* pScannerInterface = nullptr; // Main CoreScanner COM Interface
+    SHORT numScanners = 0;
+    BSTR outXml = nullptr;
 
     // Initialize COM
-    CoInitialize(NULL);
+    CoInitialize(nullptr);
 
-    //Create the CoreScanner COM object
-    cout << "Initializing CoreScanner COM object" << endl;
-    hr = CoCreateInstance(CLSID_CCoreScanner, NULL, CLSCTX_ALL, IID_ICoreScanner, ((void**)&scanner_interface));
-    if FAILED(hr)
+    // Create the CoreScanner COM object
+    std::cout << "Initializing CoreScanner COM object" << std::endl;
+    HRESULT hr = CoCreateInstance(CLSID_CCoreScanner, nullptr, CLSCTX_ALL,
+        IID_ICoreScanner, reinterpret_cast<void**>(&pScannerInterface));
+    if (FAILED(hr))
     {
-        cout << "CoreScanner COM object creation - Failed" << endl;
-        return -1;
+        std::cout << "CoreScanner COM object creation - Failed" << std::endl;
+        CoUninitialize();
+        return kExitFailure;
     }
 
-    if (scanner_interface)
+    if (pScannerInterface == nullptr)
     {
-        cout << "CoreScanner COM object creation  - Success" << endl;
-        const SHORT kNumberOfScannerTypes = 1;
-        SHORT scanner_types[kNumberOfScannerTypes];
-        LONG  app_handle = 0;
-        LONG status = -1;
+        std::cout << "CoreScanner COM interface creation failed" << std::endl;
+        CoUninitialize();
+        return kExitFailure;
+    }
 
-        HRESULT hr = S_FALSE;
-        SAFEARRAY* scanner_types_array = NULL;
-        SAFEARRAYBOUND bound[kNumberOfScannerTypes];
-        bound[0].lLbound = 0;
-        bound[0].cElements = kNumberOfScannerTypes;
-        scanner_types[0] = SCANNER_TYPES_ALL;  //  All scanner types
-        scanner_types_array = SafeArrayCreate(VT_I2, 1, bound);
-        for (long i = 0; i < kNumberOfScannerTypes; i++)
+    std::cout << "CoreScanner COM object creation  - Success" << std::endl;
+
+    SHORT scannerTypes[kNumberOfScannerTypes] = { SCANNER_TYPES_ALL }; //  All scanner types
+    LONG appHandle = 0;
+    LONG status = -1;
+
+    SAFEARRAYBOUND bound = { kNumberOfScannerTypes, 0 };
+    SAFEARRAY* pScannerTypesArray = SafeArrayCreate(VT_I2, 1, &bound);
+
+    for (long i = 0; i < kNumberOfScannerTypes; ++i)
+    {
+        SafeArrayPutElement(pScannerTypesArray, &i, &scannerTypes[i]);
+    }
+
+    // Open scanner connection
+    hr = pScannerInterface->Open(
+        appHandle,             // Application handle
+        pScannerTypesArray,    // Array of scanner types
+        kNumberOfScannerTypes, // Length of scanner types array
+        &status);              // Command execution success/failure return status
+
+    if ((hr != S_OK) || (status != STATUS_SUCCESS))
+    {
+        std::cout << "CoreScanner Open() - Failed. Error Code : " << status << std::endl;
+        SafeArrayDestroy(pScannerTypesArray);
+        pScannerInterface->Release();
+        CoUninitialize();
+        return kExitFailure;
+    }
+
+    std::cout << "CoreScanner Open() - Success" << std::endl;
+
+    SAFEARRAYBOUND boundGetScannerArray = { MAX_NUM_DEVICES, 0 };
+    SAFEARRAY* pGetScannersArray = SafeArrayCreate(VT_I2, 1, &boundGetScannerArray);
+
+    // Get connected scanners
+    hr = pScannerInterface->GetScanners(
+        &numScanners,          // Returns number of scanners discovered
+        pGetScannersArray,     // Returns array of connected scanner ids
+        &outXml,               // Output xml containing discovered scanners information
+        &status);              // Command execution success/failure return status
+
+    if ((hr == S_OK) && (status == STATUS_SUCCESS))
+    {
+        std::cout << "CoreScanner GetScanners()- Success" << std::endl;
+        std::cout << " Total Scanners : " << numScanners << std::endl;
+
+        std::string scannerIdList;
+        SHORT* pArrayValues = nullptr;
+
+        if (SUCCEEDED(SafeArrayAccessData(pGetScannersArray, reinterpret_cast<void**>(&pArrayValues))))
         {
-            SafeArrayPutElement(scanner_types_array, &i, &scanner_types[i]);
-        }
-
-        // Open scanner connection
-        hr = scanner_interface->Open(
-            app_handle,            // Application handle
-            scanner_types_array,   // Array of scanner types    
-            kNumberOfScannerTypes, // Length of scanner types array 
-            &status);              // Command execution success/failure return status   
-
-        if ((hr == S_OK) && (status == STATUS_SUCCESS))
-        {
-            cout << "CoreScanner Open() - Success" << endl;
-            SAFEARRAY* get_scanners_array = NULL;
-            SAFEARRAYBOUND bound_get_scanner_array[MAX_NUM_DEVICES];
-            bound_get_scanner_array[0].lLbound = 0;
-            bound_get_scanner_array[0].cElements = MAX_NUM_DEVICES;
-            get_scanners_array = SafeArrayCreate(VT_I2, 1, bound_get_scanner_array);
-
-            // Get connected scanners
-            hr = scanner_interface->GetScanners(
-                &num_scanners,         // Returns number of scanners discovered 
-                get_scanners_array,    // Returns array of connected scanner ids 
-                &out_xml,              // Output xml containing discovered scanners information 
-                &status);              // Command execution success/failure return status   
-
-            if ((hr == S_OK) && (status == STATUS_SUCCESS))
+            for (SHORT n = 0; n < numScanners; ++n)
             {
-                cout << "CoreScanner GetScanners()- Success" << endl;
-                cout << " Total Scanners : " << num_scanners << endl;
-                string scanner_id_list = "";
-                SHORT* array_values;
-                HRESULT hr = SafeArrayAccessData(get_scanners_array, (void**)&array_values);
-                for (int n = 0; n < num_scanners; n++)
+                if (n > 0)
                 {
-                    scanner_id_list = " " + to_string(array_values[n]);
-                    if (n != num_scanners - 1)
-                    {
-                        scanner_id_list += ",";
-                    }
+                    scannerIdList += ",";
                 }
-                cout << " Scanner IDs :" << scanner_id_list << endl;
-                wstring out_str(out_xml, SysStringLen(out_xml));
-                string  get_scanners_output_xml(out_str.begin(), out_str.end());
-                cout << " Out xml : " << endl;
-                cout << get_scanners_output_xml << endl;
-                hr = SafeArrayUnaccessData(get_scanners_array);
+                scannerIdList += " " + std::to_string(pArrayValues[n]);
             }
-            else
-            {
-                cout << "CoreScanner GetScanner() - Failed. Error Code : " << status << endl;
-            }
-            SafeArrayDestroy(get_scanners_array);
-        }
-        else
-        {
-            cout << "CoreScanner Open() - Failed. Error Code : " << status << endl;
+            SafeArrayUnaccessData(pGetScannersArray);
         }
 
-        // Close scanner connection 
-        hr = scanner_interface->Close(
-            app_handle,  // Application handle
-            &status);    // Command execution success/failure return status  
+        std::cout << " Scanner IDs :" << scannerIdList << std::endl;
 
-        if ((hr == S_OK) && (status == STATUS_SUCCESS))
+        if (outXml != nullptr)
         {
-            if (status == STATUS_SUCCESS)
-            {
-                cout << "CoreScanner Close() - Success" << endl;
-            }
-            else
-            {
-                cout << "CoreScanner Close() - Failed. Error Code : " << status << endl;
-            }
+            std::wstring outStr(outXml, SysStringLen(outXml));
+            std::string getScannersOutputXml(outStr.begin(), outStr.end());
+            std::cout << " Out xml : " << std::endl;
+            std::cout << getScannersOutputXml << std::endl;
+            SysFreeString(outXml);
         }
-        else
-        {
-            cout << "COM CoreScanner Close() - Failed" << endl;
-            SafeArrayDestroy(scanner_types_array);
-            return -1;
-        }
-        SafeArrayDestroy(scanner_types_array);
     }
     else
     {
-        cout << "CoreScanner COM interface creation failed" << endl;
-        return -1;
+        std::cout << "CoreScanner GetScanner() - Failed. Error Code : " << status << std::endl;
     }
-    // Uninitialize COM
+
+    SafeArrayDestroy(pGetScannersArray);
+
+    // Close scanner connection 
+    hr = pScannerInterface->Close(appHandle, &status);
+
+    if ((hr == S_OK) && (status == STATUS_SUCCESS))
+    {
+        std::cout << "CoreScanner Close() - Success" << std::endl;
+    }
+    else
+    {
+        std::cout << "CoreScanner Close() - Failed. Error Code : " << status << std::endl;
+    }
+
+    SafeArrayDestroy(pScannerTypesArray);
+    pScannerInterface->Release();
     CoUninitialize();
-    cout << "Press any key to exit." << endl;
-    getchar();
+
+    std::cout << "Press any key to exit." << std::endl;
+    std::cin.get();
+
+    return kExitSuccess;
 }

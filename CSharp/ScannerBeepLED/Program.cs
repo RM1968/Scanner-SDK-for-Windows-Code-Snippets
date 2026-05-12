@@ -7,8 +7,10 @@
 */
 
 using System;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
-using CoreScanner; // CoreScanner namespace
+using CoreScanner;
 using CoreScannerLib;
 
 namespace CoreScannerSnippet
@@ -16,194 +18,188 @@ namespace CoreScannerSnippet
     /// <summary>
     /// Trigger scanner beep/LED using CoreScanner demo program 
     /// </summary>
-    class Program
+    internal static class Program
     {
+        private const int AppHandle = 0;
+        private const int InitialStatus = -1;
+
         /// <summary>
         /// Trigger scanner beep/LED using CoreScanner 
         /// </summary>
-        /// <param name="args"></param>
-        static void Main(string[] args)
+        /// <param name="args">Command line arguments</param>
+        private static void Main(string[] args)
         {
-            // Initialize CoreScanner COM object
-            CoreScanner.CCoreScanner coreScannerObject = new CCoreScanner();
-
-            int appHandle = 0;
-            const short NumberOfScannerTypes = 1;
-            short[] scannerTypes = new short[NumberOfScannerTypes];
-            scannerTypes[0] = (short) ScannerType.All; //  All scanner types
-            int status = -1;
-            int currentScannerId = 1;
+            CCoreScanner coreScannerObject = null;
 
             try
             {
-                // Open CoreScanner COM Object
-                coreScannerObject.Open(appHandle, // Application handle     
-                    scannerTypes, // Array of scanner types    
-                    NumberOfScannerTypes, // Length of scanner types array 
-                    out status); // Command execution success/failure return status 
+                // Initialize CoreScanner COM object
+                coreScannerObject = new CCoreScanner();
 
-                if (status == (int) Status.Success)
+                if (!TryOpenCoreScanner(coreScannerObject, out int status))
                 {
-                    Console.WriteLine("CoreScanner Open() - Success");
-
-                    short numOfScanners = 0;
-                    string outXml = "";
-                    int[] scannerIdList = new int[Constant.MaxNumDevices];
-                    // Get connected scanners
-                    coreScannerObject.GetScanners(out numOfScanners, // Returns number of scanners discovered 
-                        scannerIdList, // Returns array of connected scanner ids 
-                        out outXml, // Output xml containing discovered scanners information 
-                        out status); // Command execution success/failure return status   
-
-                    if (status == (int) Status.Success)
-                    {
-                        Console.WriteLine("CoreScanner GetScanners()- Success");
-                        Console.WriteLine(" Total Scanners : " + numOfScanners);
-                        string scannerIds = "";
-                        Array.Resize(ref scannerIdList, numOfScanners);
-                        scannerIds = String.Join(", ", scannerIdList);
-                        Console.WriteLine(" Scanner IDs :" + scannerIds);
-                        Console.WriteLine(" Out xml : " + Environment.NewLine + outXml);
-
-                        if (numOfScanners > 0)
-                        {
-                            // Use first scanner
-                            currentScannerId = scannerIdList[0];
-
-                            // Trigger Scanner Beep
-                            Console.WriteLine("Beep scanner (one short high) using setAction");
-                            status = -1;
-                            int opCode = (int) Opcode.SetAction;
-                            // Beep: one short high - input xml
-                            string inXml = "<inArgs>" +
-                                           "<scannerID>" + currentScannerId.ToString() + "</scannerID>" +
-                                           "<cmdArgs>" +
-                                           "<arg-int>" + (int) BeepCode.OneShortHigh +  // Specify beeper code
-                                           "</arg-int>" + 
-                                           "</cmdArgs>" +
-                                           "</inArgs>";
-
-                            coreScannerObject.ExecCommand(opCode, // Opcode: for Scanner Beep (SET_ACTION)
-                                ref inXml, // Input XML
-                                out outXml, // Output XML 
-                                out status); // Command execution success/failure return status  
-
-                            if (status == (int) Status.Success)
-                            {
-                                Console.WriteLine("Scanner Beep() scanner ID:[" +
-                                                  currentScannerId.ToString() + "] - Success");
-                            }
-                            else
-                            {
-                                Console.WriteLine("Scanner Beep() scanner ID:[" +
-                                                  currentScannerId.ToString() + "] - Failed. Error Code : " + status);
-                            }
-
-                            Console.WriteLine();
-
-                            Console.WriteLine("Trigger scanner LED3 (Red) on using setAction");
-                            opCode = (int) Opcode.SetAction;
-                            // Trigger scanner LED3(Red) on - input xml
-                            inXml = "<inArgs>" +
-                                    "<scannerID>" + currentScannerId.ToString() + "</scannerID>" +
-                                    "<cmdArgs>" +
-                                    "<arg-int>" + (int) LEDCode.Led3On +   // Specify LED code to switch on/off
-                                    "</arg-int>" +
-                                    "</cmdArgs>" +
-                                    "</inArgs>";
-
-                            // Trigger scanner LED on
-                            coreScannerObject.ExecCommand(opCode, // Opcode: for Scanner LED on (SET_ACTION)
-                                ref inXml, // Input XML
-                                out outXml, // Output XML 
-                                out status); // Command execution success/failure return status  
-
-                            if (status == (int) Status.Success)
-                            {
-                                Console.WriteLine("Scanner LED on, scanner ID:[" +
-                                                  currentScannerId.ToString() + "] - Success");
-                            }
-                            else
-                            {
-                                Console.WriteLine("Scanner LED on, scanner ID:[" +
-                                                  currentScannerId.ToString() + "] - Failed. Error Code : " + status);
-                            }
-
-                            Console.WriteLine("LED3 (red) switched on, press any key to continue.");
-                            while (!Console.KeyAvailable)
-                            {
-                                Thread.Sleep(10);
-                            }
-
-                            Console.ReadKey();
-                            Console.WriteLine();
-
-                            Console.WriteLine("Trigger scanner LED3 (Red) off using setAction");
-                            opCode = (int) Opcode.SetAction;
-                            // Trigger scanner LED3 (Red) off - input xml
-                            inXml = "<inArgs>" +
-                                    "<scannerID>" + currentScannerId.ToString() + "</scannerID>" +
-                                    "<cmdArgs>" +
-                                    "<arg-int>" + (int) LEDCode.Led3Off +  // Specify LED code to switch on/off
-                                    "</arg-int>" +
-                                    "</cmdArgs>" +
-                                    "</inArgs>";
-
-                            // Trigger scanner LED off 
-                            coreScannerObject.ExecCommand(opCode, // Opcode: for Scanner LED on (SET_ACTION)
-                                ref inXml, // Input XML
-                                out outXml, // Output XML 
-                                out status); // Command execution success/failure return status  
-
-                            if (status == (int) Status.Success)
-                            {
-                                Console.WriteLine("Scanner LED off, scanner ID:[" +
-                                                  currentScannerId.ToString() + "] - Success");
-                            }
-                            else
-                            {
-                                Console.WriteLine("Scanner LED off, scanner ID:[" +
-                                                  currentScannerId.ToString() + "] - Failed. Error Code : " + status);
-                            }
-
-                            Console.WriteLine("LED3 (red) switched off, press any key to continue.");
-                        }
-                        else
-                        {
-                            Console.WriteLine("CoreScanner GetScanner() - No scanners found");
-                        }
-                    }
-                    else
-                    {
-                        Console.WriteLine("CoreScanner GetScanner() - Failed. Error Code : " + status);
-                    }
-                }
-                else
-                {
-                    Console.WriteLine("CoreScanner Open() - Failed. Error Code : " + status);
+                    Console.WriteLine($"CoreScanner Open() - Failed. Error Code: {status}");
+                    return;
                 }
 
-                // Close CoreScanner COM Object
-                coreScannerObject.Close(appHandle, // Application handle
-                    out status); // Command execution success/failure return status
+                Console.WriteLine("CoreScanner Open() - Success");
 
-                if (status == (int) Status.Success)
+                if (!TryGetScanners(coreScannerObject, out int[] scannerIdList, out int scannerCount, out status))
                 {
-                    Console.WriteLine("CoreScanner Close() - Success");
+                    Console.WriteLine($"CoreScanner GetScanner() - Failed. Error Code: {status}");
+                    return;
                 }
-                else
+
+                Console.WriteLine("CoreScanner GetScanners()- Success");
+                Console.WriteLine($" Total Scanners: {scannerCount}");
+                Console.WriteLine($" Scanner IDs: {string.Join(", ", scannerIdList)}");
+
+                if (scannerCount == 0)
                 {
-                    Console.WriteLine("CoreScanner Close() - Failed. Error Code : " + status);
+                    Console.WriteLine("CoreScanner GetScanner() - No scanners found");
+                    return;
                 }
+
+                int currentScannerId = scannerIdList[0];
+                ExecuteScannerActions(coreScannerObject, currentScannerId);
+            }
+            catch (COMException comException)
+            {
+                Console.WriteLine($"COM Exception: {comException.Message}");
             }
             catch (Exception exception)
             {
-                Console.WriteLine("Exception : " + exception.ToString());
+                Console.WriteLine($"Exception: {exception}");
+            }
+            finally
+            {
+                CloseCoreScanner(coreScannerObject);
+                Console.WriteLine("Press any key to exit.");
+                Console.ReadKey();
+            }
+        }
+
+        private static bool TryOpenCoreScanner(CCoreScanner coreScannerObject, out int status)
+        {
+            short[] scannerTypes = { (short)ScannerType.All };
+
+            coreScannerObject.Open(
+                AppHandle,
+                scannerTypes,
+                (short)scannerTypes.Length,
+                out status);
+
+            return status == (int)Status.Success;
+        }
+
+        private static bool TryGetScanners(CCoreScanner coreScannerObject, out int[] scannerIdList, out int scannerCount, out int status)
+        {
+            int[] tempScannerIdList = new int[Constant.MaxNumDevices];
+
+            // Get connected scanners
+            coreScannerObject.GetScanners(
+                out short numOfScanners, // Returns number of scanners discovered
+                tempScannerIdList,       // Returns array of connected scanner ids
+                out string outXml,       // Output xml containing discovered scanners information
+                out status);             // Command execution success/failure return status
+
+            scannerCount = numOfScanners;
+
+            if (status != (int)Status.Success)
+            {
+                scannerIdList = Array.Empty<int>();
+                return false;
             }
 
-            Console.WriteLine("Press any key to exit.");
-            Console.ReadKey();
+            scannerIdList = new int[numOfScanners];
+            Array.Copy(tempScannerIdList, scannerIdList, numOfScanners);
+            Console.WriteLine($" Out xml:{Environment.NewLine}{outXml}");
+            return true;
+        }
+
+        private static void ExecuteScannerActions(CCoreScanner coreScannerObject, int scannerId)
+        {
+            // Trigger Scanner Beep
+            ExecuteBeep(coreScannerObject, scannerId, BeepCode.OneShortHigh);
+
+            // Turn LED on
+            ExecuteLedAction(coreScannerObject, scannerId, LEDCode.Led3On, "on");
+
+            Console.WriteLine("LED3 (red) switched on, press any key to continue.");
+            WaitForKeyPress();
+
+            // Turn LED off
+            ExecuteLedAction(coreScannerObject, scannerId, LEDCode.Led3Off, "off");
+
+            Console.WriteLine("LED3 (red) switched off, press any key to continue.");
+        }
+
+        private static void ExecuteBeep(CCoreScanner coreScannerObject, int scannerId, BeepCode beepCode)
+        {
+            Console.WriteLine("Beep scanner (one short high) using setAction");
+
+            string inXml = BuildActionXml(scannerId, (int)beepCode);
+            ExecuteCommand(coreScannerObject, Opcode.SetAction, inXml, out int status);
+
+            string result = status == (int)Status.Success ? "Success" : $"Failed. Error Code: {status}";
+            Console.WriteLine($"Scanner Beep() scanner ID:[{scannerId}] - {result}");
+            Console.WriteLine();
+        }
+
+        private static void ExecuteLedAction(CCoreScanner coreScannerObject, int scannerId, LEDCode ledCode, string action)
+        {
+            Console.WriteLine($"Trigger scanner LED3 (Red) {action} using setAction");
+
+            string inXml = BuildActionXml(scannerId, (int)ledCode);
+            ExecuteCommand(coreScannerObject, Opcode.SetAction, inXml, out int status);
+
+            string result = status == (int)Status.Success ? "Success" : $"Failed. Error Code: {status}";
+            Console.WriteLine($"Scanner LED {action}, scanner ID:[{scannerId}] - {result}");
+        }
+
+        private static string BuildActionXml(int scannerId, int actionCode)
+        {
+            var sb = new StringBuilder();
+            sb.Append("<inArgs>");
+            sb.Append("<scannerID>").Append(scannerId).Append("</scannerID>");
+            sb.Append("<cmdArgs>");
+            sb.Append("<arg-int>").Append(actionCode).Append("</arg-int>");
+            sb.Append("</cmdArgs>");
+            sb.Append("</inArgs>");
+            return sb.ToString();
+        }
+
+        private static void ExecuteCommand(CCoreScanner coreScannerObject, Opcode opcode, string inXml, out int status)
+        {
+            coreScannerObject.ExecCommand(
+                (int)opcode,
+                ref inXml,
+                out string outXml,
+                out status);
+        }
+
+        private static void CloseCoreScanner(CCoreScanner coreScannerObject)
+        {
+            if (coreScannerObject == null)
+            {
+                return;
+            }
+
+            coreScannerObject.Close(AppHandle, out int status);
+
+            string result = status == (int)Status.Success ? "Success" : $"Failed. Error Code: {status}";
+            Console.WriteLine($"CoreScanner Close() - {result}");
+        }
+
+        private static void WaitForKeyPress()
+        {
+            while (!Console.KeyAvailable)
+            {
+                Thread.Sleep(10);
+            }
+
+            Console.ReadKey(intercept: true);
+            Console.WriteLine();
         }
     }
 }
-

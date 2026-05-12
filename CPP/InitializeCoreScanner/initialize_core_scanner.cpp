@@ -13,43 +13,40 @@
 #include "_core_scanner.h"
 #include "common_defs.h"
 
-using namespace std;
+namespace {
+    constexpr SHORT kNumberOfScannerTypes = 1;
+}
 
 int main()
 {
-    ICoreScanner *scanner_interface;  // Main CoreScanner COM Interface
+    ICoreScanner* scanner_interface = nullptr;  // Main CoreScanner COM Interface
     HRESULT hr = S_FALSE;
-    const SHORT kNumberOfScannerTypes = 1;
 
     // Initialize COM
-    CoInitialize(NULL);
+    CoInitialize(nullptr);
 
-    //Create the CoreScanner COM object
-    cout << "Initializing CoreScanner COM Object" << endl;
-    hr = CoCreateInstance(CLSID_CCoreScanner, NULL, CLSCTX_ALL, IID_ICoreScanner, ((void**)&scanner_interface));
-    if FAILED(hr)
+    // Create the CoreScanner COM object
+    std::cout << "Initializing CoreScanner COM Object" << std::endl;
+    hr = CoCreateInstance(CLSID_CCoreScanner, nullptr, CLSCTX_ALL, IID_ICoreScanner,
+        reinterpret_cast<void**>(&scanner_interface));
+    if (FAILED(hr))
     {
-        cout << "CoreScanner COM Object creation failed" << endl;
+        std::cout << "CoreScanner COM Object creation failed" << std::endl;
+        CoUninitialize();
         return -1;
     }
 
-    if (scanner_interface)
+    if (scanner_interface != nullptr)
     {
-        cout << "CoreScanner COM Object Creation Success" << endl;
-        SHORT scanner_types[kNumberOfScannerTypes];
-        LONG  app_handle = 0;
+        std::cout << "CoreScanner COM Object Creation Success" << std::endl;
+        SHORT scanner_types[kNumberOfScannerTypes] = { SCANNER_TYPES_ALL };  //  All scanner types
+        LONG app_handle = 0;
         LONG status = -1;
 
-        HRESULT hr = S_FALSE;
-        SAFEARRAY* scanner_types_array = NULL;
-        SAFEARRAYBOUND bound[kNumberOfScannerTypes];
-        bound[0].lLbound = 0;
-        bound[0].cElements = kNumberOfScannerTypes;
+        SAFEARRAYBOUND bound = { kNumberOfScannerTypes, 0 };
+        SAFEARRAY* scanner_types_array = SafeArrayCreate(VT_I2, 1, &bound);
 
-        scanner_types[0] = SCANNER_TYPES_ALL;  //  All scanner types
-
-        scanner_types_array = SafeArrayCreate(VT_I2, 1, bound);
-        for (long i = 0; i < kNumberOfScannerTypes; i++)
+        for (long i = 0; i < kNumberOfScannerTypes; ++i)
         {
             SafeArrayPutElement(scanner_types_array, &i, &scanner_types[i]);
         }
@@ -63,44 +60,43 @@ int main()
 
         if ((hr == S_OK) && (status == STATUS_SUCCESS))
         {
-            cout << "CoreScanner Open() - Success" << endl;
+            std::cout << "CoreScanner Open() - Success" << std::endl;
         }
         else
         {
-            cout << "CoreScanner Open() - Failed. Error Code : " << status << endl;
+            std::cout << "CoreScanner Open() - Failed. Error Code : " << status << std::endl;
         }
         SafeArrayDestroy(scanner_types_array);
 
         // Close scanner connection 
-        hr = scanner_interface->Close(app_handle,  // Application handle
-            &status);    // Command execution success/failure return status  
+        hr = scanner_interface->Close(app_handle, &status);
 
         if ((hr == S_OK) && (status == STATUS_SUCCESS))
         {
-            if (status == STATUS_SUCCESS)
-            {
-                cout << "CoreScanner Close() - Success" << endl;
-            }
-            else
-            {
-                cout << "CoreScanner Close() - Failed. Error Code : " << status << endl;
-            }
+            std::cout << "CoreScanner Close() - Success" << std::endl;
         }
         else
         {
-            cout << "COM CoreScanner Close() - Failed" << endl;
+            std::cout << "CoreScanner Close() - Failed. Error Code : " << status << std::endl;
+            scanner_interface->Release();
+            CoUninitialize();
             return -1;
         }
+
+        scanner_interface->Release();
     }
     else
     {
-        cout << "CoreScanner COM interface creation failed" << endl;
+        std::cout << "CoreScanner COM interface creation failed" << std::endl;
+        CoUninitialize();
         return -1;
     }
 
     // Uninitialize COM
     CoUninitialize();
 
-    cout << "Press any key to exit." << endl;
-    getchar();
+    std::cout << "Press any key to exit." << std::endl;
+    std::cin.get();
+
+    return 0;
 }

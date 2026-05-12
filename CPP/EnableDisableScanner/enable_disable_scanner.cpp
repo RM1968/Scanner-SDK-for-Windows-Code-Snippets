@@ -15,307 +15,308 @@
 #include "_core_scanner.h"
 #include "common_defs.h"
 
-using namespace std;
+namespace {
+    constexpr int kEventIdCount = 1;
+    constexpr SHORT kNumberOfScannerTypes = 1;
 
-const int kEventIdCount = 1;
-
-ICoreScanner *scanner_interface;  // Main CoreScanner COM Interface
-LONG  app_handle = 0;
-SHORT num_scanners = 0;
-SAFEARRAY* get_scanners_array = NULL;
-SHORT* scanner_id_array;
-
-/*
-* Initialize COM - Create the CoreScanner COM object
-*/
-bool InitializeCOM()
-{
-    HRESULT hr = S_FALSE;
-
-    // Initialize COM
-    CoInitialize(NULL);
-
-    //Create the CoreScanner COM object
-    cout << "Initializing CoreScanner COM object" << endl;
-    hr = CoCreateInstance(CLSID_CCoreScanner, NULL, CLSCTX_ALL, IID_ICoreScanner, ((void**)&scanner_interface));
-    if FAILED(hr)
-    {
-        cout << "CoreScanner COM object creation - Failed" << endl;
-        return false;
-    }
-
-    if (scanner_interface)
-    {
-        cout << "CoreScanner COM object creation  - Success" << endl;
-        return true;
-    }
-    else
-    {
-        cout << "CoreScanner COM interface creation failed" << endl;
-        return false;
-    }
+    ICoreScanner* g_scanner_interface = nullptr; // Main CoreScanner COM Interface
+    LONG g_app_handle = 0;
+    SHORT g_num_scanners = 0;
+    SAFEARRAY* g_scanners_array = nullptr;
+    SHORT* g_scanner_id_array = nullptr;
 }
 
-/*
-* Uninitialize COM
-*/
+/**
+ * @brief Initialize COM and create the CoreScanner COM object.
+ * @return true if initialization succeeded, false otherwise.
+ */
+bool InitializeCOM()
+{
+    CoInitialize(nullptr);
+
+    std::cout << "Initializing CoreScanner COM object" << std::endl;
+    HRESULT hr = CoCreateInstance(
+        CLSID_CCoreScanner,
+        nullptr,
+        CLSCTX_ALL,
+        IID_ICoreScanner,
+        reinterpret_cast<void**>(&g_scanner_interface));
+
+    if (FAILED(hr) || g_scanner_interface == nullptr)
+    {
+        std::cout << "CoreScanner COM object creation - Failed" << std::endl;
+        return false;
+    }
+
+    std::cout << "CoreScanner COM object creation - Success" << std::endl;
+    return true;
+}
+
+/**
+ * @brief Uninitialize COM.
+ */
 void UninitializeCOM()
 {
-    // Uninitialize COM
+    if (g_scanner_interface != nullptr)
+    {
+        g_scanner_interface->Release();
+        g_scanner_interface = nullptr;
+    }
     CoUninitialize();
 }
 
-/*
-* Opens scanner connection
-* return value : Open scanner success/fail status
-*/
+/**
+ * @brief Opens scanner connection.
+ * @return true if open succeeded, false otherwise.
+ */
 bool Open()
 {
-    const SHORT kNumberOfScannerTypes = 1;
-    HRESULT hr = S_FALSE;
-    SHORT scanner_types[kNumberOfScannerTypes];
+    SHORT scanner_types[kNumberOfScannerTypes] = { SCANNER_TYPES_ALL }; //  All scanner types
     LONG status = -1;
-    BSTR out_xml;
 
-    SAFEARRAY* scanner_types_array = NULL;
-    SAFEARRAYBOUND bound[kNumberOfScannerTypes];
+    SAFEARRAYBOUND bound[1] = {};
     bound[0].lLbound = 0;
     bound[0].cElements = kNumberOfScannerTypes;
-    scanner_types[0] = SCANNER_TYPES_ALL;  //  All scanner types
-    scanner_types_array = SafeArrayCreate(VT_I2, 1, bound);
-    for (long i = 0; i < kNumberOfScannerTypes; i++)
+
+    SAFEARRAY* scanner_types_array = SafeArrayCreate(VT_I2, 1, bound);
+    if (scanner_types_array == nullptr)
+    {
+        std::cout << "Failed to create scanner types array" << std::endl;
+        return false;
+    }
+
+    for (long i = 0; i < kNumberOfScannerTypes; ++i)
     {
         SafeArrayPutElement(scanner_types_array, &i, &scanner_types[i]);
     }
 
     // Open scanner connection
-    hr = scanner_interface->Open(
-        app_handle,            // Application handle
-        scanner_types_array,   // Array of scanner types    
-        kNumberOfScannerTypes, // Length of scanner types array 
-        &status);              // Command execution success/failure return status   
+    HRESULT hr = g_scanner_interface->Open(
+        g_app_handle,          // Application handle
+        scanner_types_array,   // Array of scanner types
+        kNumberOfScannerTypes, // Length of scanner types array
+        &status);              // Command execution success/failure return status 
 
-    if ((hr == S_OK) && (status == STATUS_SUCCESS))
-    {
-        if (status == STATUS_SUCCESS)
-        {
-            cout << "CoreScanner Open() - Success" << endl;
-            SafeArrayDestroy(scanner_types_array);
-            return true;
-        }
-        else
-        {
-            cout << "CoreScanner Open() - Failed. Error Code : " << status << endl;
-        }
-    }
-    else
-    {
-        cout << "COM CoreScanner Open() - Failed" << endl;
-    }
     SafeArrayDestroy(scanner_types_array);
+
+    if (hr == S_OK && status == STATUS_SUCCESS)
+    {
+        std::cout << "CoreScanner Open() - Success" << std::endl;
+        return true;
+    }
+
+    std::cout << "CoreScanner Open() - Failed. Error Code: " << status << std::endl;
     return false;
 }
 
-/*
-* Get connected scanners
-* return value : GetScanners success/fail status
-*/
+/**
+ * @brief Get connected scanners.
+ * @return true if GetScanners succeeded, false otherwise.
+ */
 bool GetScanners()
 {
-    SAFEARRAYBOUND bound_get_scanner_array[MAX_NUM_DEVICES];
-    HRESULT hr = S_FALSE;
-    LONG status = -1;
-    BSTR out_xml;
-    bound_get_scanner_array[0].lLbound = 0;
-    bound_get_scanner_array[0].cElements = MAX_NUM_DEVICES;
-    get_scanners_array = SafeArrayCreate(VT_I2, 1, bound_get_scanner_array);
+    SAFEARRAYBOUND bound[1] = {};
+    bound[0].lLbound = 0;
+    bound[0].cElements = MAX_NUM_DEVICES;
 
-    // Get connected scanners
-    hr = scanner_interface->GetScanners(
-        &num_scanners,         // Returns number of scanners discovered 
-        get_scanners_array,    // Returns array of connected scanner ids 
-        &out_xml,              // Output xml containing discovered scanners information 
-        &status);              // Command execution success/failure return status   
-
-    if ((hr == S_OK) && (status == STATUS_SUCCESS))
+    g_scanners_array = SafeArrayCreate(VT_I2, 1, bound);
+    if (g_scanners_array == nullptr)
     {
-        cout << "CoreScanner GetScanners()- Success" << endl;
-        cout << " Total Scanners : " << num_scanners << endl;
-        string scanner_id_list = "";
-        HRESULT hr = SafeArrayAccessData(get_scanners_array, (void**)&scanner_id_array);
-        for (int n = 0; n < num_scanners; n++)
-        {
-            scanner_id_list = " " + to_string(scanner_id_array[n]);
-            if (n != num_scanners - 1)
-            {
-                scanner_id_list += ",";
-            }
-        }
-        cout << " Scanner IDs :" << scanner_id_list << endl;
-        wstring out_str(out_xml, SysStringLen(out_xml));
-        string  get_scanners_output_xml(out_str.begin(), out_str.end());
-        cout << " Out xml : " << endl;
-        cout << get_scanners_output_xml << endl;
-        return true;
-    }
-    else
-    {
-        cout << "CoreScanner GetScanner() - Failed. Error Code : " << status << endl;
+        std::cout << "Failed to create scanners array" << std::endl;
         return false;
     }
+
+    LONG status = -1;
+    BSTR out_xml = nullptr;
+    
+    // Get connected scanners
+    HRESULT hr = g_scanner_interface->GetScanners(
+        &g_num_scanners,       // Returns number of scanners discovered
+        g_scanners_array,      // Returns array of connected scanner ids
+        &out_xml,              // Output xml containing discovered scanners information 
+        &status);              // Command execution success/failure return status
+
+    if (hr != S_OK || status != STATUS_SUCCESS)
+    {
+        std::cout << "CoreScanner GetScanners() - Failed. Error Code: " << status << std::endl;
+        return false;
+    }
+
+    std::cout << "CoreScanner GetScanners() - Success" << std::endl;
+    std::cout << " Total Scanners: " << g_num_scanners << std::endl;
+
+    hr = SafeArrayAccessData(g_scanners_array, reinterpret_cast<void**>(&g_scanner_id_array));
+    if (FAILED(hr))
+    {
+        std::cout << "Failed to access scanner array data" << std::endl;
+        return false;
+    }
+
+    std::string scanner_id_list;
+    for (SHORT n = 0; n < g_num_scanners; ++n)
+    {
+        if (n > 0)
+        {
+            scanner_id_list += ", ";
+        }
+        scanner_id_list += std::to_string(g_scanner_id_array[n]);
+    }
+    std::cout << " Scanner IDs: " << scanner_id_list << std::endl;
+
+    if (out_xml != nullptr)
+    {
+        std::wstring out_str(out_xml, SysStringLen(out_xml));
+        std::string get_scanners_output_xml(out_str.begin(), out_str.end());
+        std::cout << " Out xml:" << std::endl << get_scanners_output_xml << std::endl;
+        SysFreeString(out_xml);
+    }
+
+    return true;
 }
 
-/*
-* Close scanner connection
-* return value : Close scanner success/fail status
-*/
+/**
+ * @brief Close scanner connection.
+ * @return true if close succeeded, false otherwise.
+ */
 bool Close()
 {
     LONG status = -1;
-    HRESULT hr = S_FALSE;
 
-    // Close scanner connection 
-    hr = scanner_interface->Close(app_handle,  // Application handle
-        &status);                              // Command execution success/failure return status  
+    // Close scanner connection
+    HRESULT hr = g_scanner_interface->Close(g_app_handle,  // Application handle 
+                 &status);                                 // Command execution success/failure return status
 
-    if ((hr == S_OK) && (status == STATUS_SUCCESS))
+    if (hr == S_OK && status == STATUS_SUCCESS)
     {
-        if (status == STATUS_SUCCESS)
-        {
-            cout << "CoreScanner Close() - Success" << endl;
-            return true;
-        }
-        else
-        {
-            cout << "CoreScanner Close() - Failed. Error Code : " << status << endl;
-        }
+        std::cout << "CoreScanner Close() - Success" << std::endl;
+        return true;
     }
-    else
-    {
-        cout << "COM CoreScanner Close() - Failed" << endl;
-    }
+
+    std::cout << "CoreScanner Close() - Failed. Error Code: " << status << std::endl;
     return false;
 }
 
-/*
-* Enable all scanners
-* return value : Enable success/fail status
-*/
+/**
+ * @brief Enable all scanners.
+ * @return true if all scanners enabled successfully, false otherwise.
+ */
 bool Enable()
 {
-    if (num_scanners > 0)
+    if (g_num_scanners <= 0)
     {
-        LONG status = -1;
-        HRESULT hr = S_FALSE;
-        BSTR out_xml;
-        cout << "Enabling all scanners" << endl;
-        for (int n = 0; n < num_scanners; n++)
-        {
-            string in_xml = "<inArgs>";
-            in_xml.append("<scannerID>");
-            in_xml.append(to_string(scanner_id_array[n]));
-            in_xml.append("</scannerID>");
-            in_xml.append("</inArgs>");
-            CComBSTR input = in_xml.c_str();
-
-            // Enable Scanner
-            hr = scanner_interface->ExecCommand(DEVICE_SCAN_ENABLE, // Opcode: ScannerEnable
-                &input,                                             // Input xml
-                &out_xml,                                           // Output xml 
-                &status);                                           // Command execution success/failure return status   
-
-            if ((hr == S_OK) && (status == STATUS_SUCCESS))
-            {
-                cout << "CoreScanner ScannerEnable() scanner ID:[" << scanner_id_array[n] << "] - Success" << endl;
-            }
-            else
-            {
-                cout << "CoreScanner ScannerEnable() scanner ID:[" << scanner_id_array[n] << "] - Failed. Error Code : " << status << endl;
-                return false;
-            }
-        }
-        return true;
-    }
-    else
-    {
-        cout << "No scanners found." << endl;
+        std::cout << "No scanners found." << std::endl;
         return false;
     }
+
+    std::cout << "Enabling all scanners" << std::endl;
+
+    for (SHORT n = 0; n < g_num_scanners; ++n)
+    {
+        std::string in_xml = "<inArgs><scannerID>" +
+            std::to_string(g_scanner_id_array[n]) +
+            "</scannerID></inArgs>";
+
+        CComBSTR input(in_xml.c_str());
+        BSTR out_xml = nullptr;
+        LONG status = -1;
+
+        // Enable Scanner
+        HRESULT hr = g_scanner_interface->ExecCommand(
+            DEVICE_SCAN_ENABLE,                        // Opcode: ScannerEnable
+            &input,                                    // Input xml
+            &out_xml,                                  // Output xml
+            &status); // Command execution success/failure return status
+
+        if (hr != S_OK || status != STATUS_SUCCESS)
+        {
+            std::cout << "CoreScanner ScannerEnable() scanner ID:["
+                << g_scanner_id_array[n] << "] - Failed. Error Code: " << status << std::endl;
+            return false;
+        }
+
+        std::cout << "CoreScanner ScannerEnable() scanner ID:["
+            << g_scanner_id_array[n] << "] - Success" << std::endl;
+    }
+
+    return true;
 }
 
-/*
-* Disable all scanners
-* return value : Disable success/fail status
-*/
+/**
+ * @brief Disable all scanners.
+ * @return true if all scanners disabled successfully, false otherwise.
+ */
 bool Disable()
 {
-    if (num_scanners > 0)
+    if (g_num_scanners <= 0)
     {
-        LONG status = -1;
-        HRESULT hr = S_FALSE;
-        BSTR out_xml;
-        for (int n = 0; n < num_scanners; n++)
-        {
-            string in_xml = "<inArgs>";
-            in_xml.append("<scannerID>");
-            in_xml.append(to_string(scanner_id_array[n]));
-            in_xml.append("</scannerID>");
-            in_xml.append("</inArgs>");
-            CComBSTR  input = in_xml.c_str();
-
-            cout << "Disabling all scanners" << endl;
-            // Disable Scanner
-            hr = scanner_interface->ExecCommand(DEVICE_SCAN_DISABLE, // Opcode: ScannerDisable
-                &input,                                              // Input xml
-                &out_xml,                                            // Output xml 
-                &status);                                            // Command execution success/failure return status   
-
-            if ((hr == S_OK) && (status == STATUS_SUCCESS))
-            {
-                cout << "CoreScanner ScannerDisable() scanner ID:[" << scanner_id_array[n] << "] - Success" << endl;
-            }
-            else
-            {
-                cout << "CoreScanner ScannerDisable() scanner ID:[" << scanner_id_array[n] << "] - Failed. Error Code : " << status << endl;
-                return false;
-            }
-        }
-        return true;
-    }
-    else
-    {
-        cout << "No scanners found." << endl;
+        std::cout << "No scanners found." << std::endl;
         return false;
     }
+
+    std::cout << "Disabling all scanners" << std::endl;
+
+    for (SHORT n = 0; n < g_num_scanners; ++n)
+    {
+        std::string in_xml = "<inArgs><scannerID>" +
+            std::to_string(g_scanner_id_array[n]) +
+            "</scannerID></inArgs>";
+
+        CComBSTR input(in_xml.c_str());
+        BSTR out_xml = nullptr;
+        LONG status = -1;
+
+        // Disable Scanner
+        HRESULT hr = g_scanner_interface->ExecCommand(
+            DEVICE_SCAN_DISABLE,                       // Opcode: ScannerDisable
+            &input,                                    // Input xml
+            &out_xml,                                  // Output xml
+            &status);                                  // Command execution success/failure return status
+
+        if (hr != S_OK || status != STATUS_SUCCESS)
+        {
+            std::cout << "CoreScanner ScannerDisable() scanner ID:["
+                << g_scanner_id_array[n] << "] - Failed. Error Code: " << status << std::endl;
+            return false;
+        }
+
+        std::cout << "CoreScanner ScannerDisable() scanner ID:["
+            << g_scanner_id_array[n] << "] - Success" << std::endl;
+    }
+
+    return true;
 }
 
-/*
-* Wait display message and wait for user input
-*/
-void WaitForInput(string message)
+/**
+ * @brief Display message and wait for user input.
+ * @param message The message to display.
+ */
+void WaitForInput(const std::string& message)
 {
-    cout << message << endl;
-    MSG msg = { 0 };
-    while (true)   // Message loop to dispatch windows messages while waiting for barcode events
+    std::cout << message << std::endl;
+
+    MSG msg = {};
+    while (!_kbhit())
     {
-        PeekMessage(&msg, NULL, 0, 0, 0);
-        TranslateMessage(&msg);
-        DispatchMessage(&msg);
-        if (_kbhit())
+        if (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
         {
-            break;
+            TranslateMessage(&msg);
+            DispatchMessage(&msg);
         }
     }
-    getchar();
+
+    _getch();
 }
 
-/*
-* Main Program
-*/
+/**
+ * @brief Main program entry point.
+ * @return EXIT_SUCCESS on success, EXIT_FAILURE on failure.
+ */
 int main()
 {
     if (!InitializeCOM())
-        return false;
+    {
+        return EXIT_FAILURE;
+    }
 
     if (Open())
     {
@@ -331,13 +332,18 @@ int main()
                 WaitForInput("All scanners enabled, press any key to continue.");
             }
         }
-        if (get_scanners_array != NULL)
+
+        if (g_scanners_array != nullptr)
         {
-            SafeArrayUnaccessData(get_scanners_array);
-            SafeArrayDestroy(get_scanners_array);
+            SafeArrayUnaccessData(g_scanners_array);
+            SafeArrayDestroy(g_scanners_array);
+            g_scanners_array = nullptr;
         }
     }
+
     Close();
     UninitializeCOM();
     WaitForInput("Press any key to exit.");
+
+    return EXIT_SUCCESS;
 }
